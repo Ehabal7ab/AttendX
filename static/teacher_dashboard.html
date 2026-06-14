@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendX — Teacher Insight Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #000000;
+            --bg-card: #1a1a1a;
+            --bg-card-hover: #222222;
+            --border: #2a2a2a;
+            --border-accent: #8b0000;
+            --text-primary: #e5e5e5;
+            --text-secondary: #888888;
+            --accent: #8b0000;
+            --accent-bright: #ff0000;
+            --accent-glow: rgba(139,0,0,.5);
+            --green: #22c55e;
+            --yellow: #eab308;
+            --red: #ef4444;
+            --blue: #3b82f6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-card); }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-bright); }
+
+        /* Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 380px;
+            grid-template-rows: auto auto 1fr;
+            gap: 16px;
+            padding: 16px;
+            min-height: calc(100vh - 64px);
+        }
+        @media (max-width: 1200px) {
+            .dashboard-grid { grid-template-columns: 1fr 1fr; }
+            .feed-panel { grid-column: 1 / -1; }
+        }
+        @media (max-width: 768px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all .3s ease;
+        }
+        .card:hover { border-color: var(--accent); box-shadow: 0 0 10px rgba(139,0,0,.3); }
+        .card-title {
+            font-size: .75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        /* Stat Badges */
+        .stat-big { font-size: 2rem; font-weight: 700; line-height: 1; }
+        .stat-label { font-size: .75rem; color: var(--text-secondary); margin-top: 4px; }
+
+        /* Color helpers */
+        .c-green { color: var(--green); }
+        .c-yellow { color: var(--yellow); }
+        .c-red { color: var(--red); }
+        .c-blue { color: var(--blue); }
+        .c-accent { color: var(--accent-bright); text-shadow: 0 0 10px var(--accent-bright); }
+        .neon-red { color: #ff0000; text-shadow: 0 0 10px #ff0000; }
+        .blood-red { color: #8b0000; }
+        .neon-border { border: 1px solid #8b0000; box-shadow: 0 0 10px rgba(139,0,0,.5); }
+
+        .bg-green-subtle { background: rgba(34,197,94,.12); }
+        .bg-yellow-subtle { background: rgba(234,179,8,.12); }
+        .bg-red-subtle { background: rgba(239,68,68,.12); }
+        .bg-blue-subtle { background: rgba(59,130,246,.12); }
+
+        /* Alert badges */
+        .alert-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 6px;
+            font-size: .78rem; font-weight: 500;
+        }
+        .alert-critical { background: rgba(239,68,68,.15); color: #fca5a5; }
+        .alert-warning { background: rgba(234,179,8,.15); color: #fde68a; }
+        .alert-suggestion { background: rgba(59,130,246,.15); color: #93c5fd; }
+        .alert-positive { background: rgba(34,197,94,.15); color: #86efac; }
+
+        /* Live dot */
+        .live-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--accent-bright);
+            box-shadow: 0 0 6px var(--accent-bright);
+            animation: pulse-dot 2s cubic-bezier(0.4,0,0.6,1) infinite;
+            display: inline-block;
+        }
+        @keyframes pulse-dot {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50% { opacity: .4; transform: scale(1.3); }
+        }
+
+        /* Feed items */
+        .feed-item {
+            display: flex; gap: 10px; align-items: flex-start;
+            padding: 10px 12px; border-radius: 8px;
+            transition: background .15s;
+            border-bottom: 1px solid var(--border);
+        }
+        .feed-item:hover { background: var(--bg-card-hover); }
+        .feed-time {
+            font-size: .72rem; color: var(--text-secondary);
+            min-width: 52px; padding-top: 2px;
+        }
+        .feed-icon {
+            width: 28px; height: 28px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: .85rem; flex-shrink: 0;
+        }
+        .feed-body { flex: 1; font-size: .82rem; }
+        .feed-name { font-weight: 600; }
+        .feed-detail { color: var(--text-secondary); font-size: .75rem; margin-top: 2px; }
+
+        /* Student list */
+        .student-row {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 12px; border-radius: 8px; cursor: pointer;
+            transition: background .15s;
+        }
+        .student-row:hover { background: var(--bg-card-hover); }
+        .student-avatar {
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: .85rem; flex-shrink: 0;
+            border: 1px solid var(--border);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; inset: 0; z-index: 100;
+            background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-content {
+            background: var(--bg-card); border: 2px solid var(--accent);
+            box-shadow: 0 0 30px rgba(139,0,0,.7);
+            border-radius: 12px; width: 95%; max-width: 640px;
+            max-height: 90vh; overflow-y: auto; padding: 28px;
+        }
+        .modal-close {
+            float: right; background: none; border: none;
+            color: var(--text-secondary); font-size: 1.4rem;
+            cursor: pointer; line-height: 1;
+        }
+        .modal-close:hover { color: var(--text-primary); }
+
+        /* Inputs */
+        .input-sm {
+            background: var(--bg-primary); border: 1px solid var(--border);
+            border-radius: 6px; padding: 8px 10px; color: var(--text-primary);
+            font-size: .82rem; width: 100%;
+        }
+        .input-sm:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
+        .btn-sm {
+            padding: 6px 16px; border-radius: 6px; border: none;
+            font-size: .78rem; font-weight: 600; cursor: pointer;
+            transition: all .15s;
+        }
+        .btn-accent { background: var(--accent); color: #fff; border: 2px solid var(--accent); }
+        .btn-accent:hover { background: var(--accent-bright); border-color: var(--accent-bright); box-shadow: 0 0 20px rgba(255,0,0,.5); transform: translateY(-1px); }
+        .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+        .btn-ghost:hover { background: var(--accent); color: #fff; box-shadow: 0 0 20px rgba(139,0,0,.5); transform: translateY(-1px); }
+
+        /* Progress bar */
+        .progress-bar {
+            height: 6px; border-radius: 3px; background: #2a2a2a; overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%; border-radius: 3px; transition: width .5s ease;
+        }
+
+        /* Header */
+        .top-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 20px; border-bottom: 1px solid var(--accent);
+            background: var(--bg-card);
+            box-shadow: 0 2px 12px rgba(139,0,0,.2);
+        }
+        .top-bar h1 { font-size: 1.1rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px; }
+        .top-bar .nav-links { display: flex; gap: 16px; align-items: center; }
+        .top-bar .nav-links a {
+            color: var(--text-secondary); text-decoration: none; font-size: .82rem;
+            transition: all .3s ease; padding: 4px 10px; border-radius: 6px;
+        }
+        .top-bar .nav-links a:hover { color: #ff0000; background: rgba(139,0,0,.15); }
+
+        /* Responsive stat row */
+        .stat-row { display: flex; gap: 16px; flex-wrap: wrap; }
+        .stat-row .card { flex: 1; min-width: 140px; }
+    </style>
+</head>
+<body>
+    <!-- ─── Top Bar ─────────────────────────────────────────────────── -->
+    <div class="top-bar">
+        <h1>
+            <span class="neon-red">Attend</span><span style="color:#fff;">X</span>
+            <span style="color:var(--text-secondary);font-weight:400;font-size:.85rem;margin-left:8px;">&mdash; Teacher Insight Dashboard</span>
+        </h1>
+        <div class="nav-links">
+            <span id="clock" class="neon-red" style="font-variant-numeric:tabular-nums;font-weight:600;"></span>
+            <a href="/">Control Panel</a>
+            <a href="/dashboard">Attendance</a>
+            <span style="display:inline-flex;align-items:center;gap:4px;"><span class="live-dot"></span><span id="statusText" style="font-size:.78rem;color:#ff0000;">Live</span></span>
+        </div>
+    </div>
+
+    <!-- ─── Dashboard Grid ──────────────────────────────────────────── -->
+    <div class="dashboard-grid">
+
+        <!-- Row 1: Summary Stats -->
+        <div style="grid-column:1/-1;">
+            <div class="stat-row" id="statRow">
+                <div class="card neon-border" style="text-align:center;">
+                    <div class="stat-big neon-red" id="statPresent">-</div>
+                    <div class="stat-label">Present Today</div>
+                </div>
+                <div class="card neon-border" style="text-align:center;">
+                    <div class="stat-big c-red" id="statAbsent">-</div>
+                    <div class="stat-label">Absent</div>
+                </div>
+                <div class="card neon-border" style="text-align:center;">
+                    <div class="stat-big c-yellow" id="statLate">-</div>
+                    <div class="stat-label">Late Arrivals</div>
+                </div>
+                <div class="card neon-border" style="text-align:center;">
+                    <div class="stat-big c-blue" id="statNotYet">-</div>
+                    <div class="stat-label">Not Yet Arrived</div>
+                </div>
+                <div class="card neon-border" style="text-align:center;">
+                    <div class="stat-big c-green" id="statRate">-</div>
+                    <div class="stat-label">Attendance Rate</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Col 1: Attention Needed + Positive Highlights -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card" style="flex:1;">
+                <div class="card-title">🚨 Students Needing Attention</div>
+                <div id="attentionList" style="display:flex;flex-direction:column;gap:2px;max-height:320px;overflow-y:auto;">
+                    <div class="feed-item" style="color:var(--text-secondary);justify-content:center;">Loading...</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">🌟 Star Performers</div>
+                <div id="positiveList" style="display:flex;flex-direction:column;gap:2px;max-height:200px;overflow-y:auto;">
+                    <div class="feed-item" style="color:var(--text-secondary);justify-content:center;">Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Col 2: Weekly Trend Chart + Alerts -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card">
+                <div class="card-title">📈 Weekly Attendance Trend</div>
+                <div style="position:relative;height:200px;">
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+            </div>
+            <div class="card" style="flex:1;">
+                <div class="card-title">⚡ All Active Alerts</div>
+                <div id="alertsList" style="display:flex;flex-direction:column;gap:4px;max-height:280px;overflow-y:auto;">
+                    <div style="color:var(--text-secondary);text-align:center;padding:16px;font-size:.82rem;">Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Col 3: Live Recognition Feed -->
+        <div class="card feed-panel" style="grid-row:2/4;display:flex;flex-direction:column;">
+            <div class="card-title" style="display:flex;align-items:center;gap:8px;">
+                <span class="live-dot"></span> Live Recognition Feed
+            </div>
+            <div id="feedList" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:0;">
+                <div style="color:var(--text-secondary);text-align:center;padding:32px;font-size:.82rem;">
+                    Waiting for recognitions...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Student Detail Modal ────────────────────────────────────── -->
+    <div class="modal-overlay" id="studentModal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+            <div id="modalBody">Loading...</div>
+        </div>
+    </div>
+
+    <script>
+    // ─── State ──────────────────────────────────────────────────────
+    let lastFeedId = 0;
+    let weeklyChart = null;
+
+    // ─── Clock ──────────────────────────────────────────────────────
+    function updateClock() {
+        document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // ─── Utility functions ──────────────────────────────────────────
+    function rateColor(rate) {
+        if (rate >= 90) return 'c-green';
+        if (rate >= 75) return 'c-yellow';
+        return 'c-red';
+    }
+    function rateBg(rate) {
+        if (rate >= 90) return 'bg-green-subtle';
+        if (rate >= 75) return 'bg-yellow-subtle';
+        return 'bg-red-subtle';
+    }
+    function alertClass(type) {
+        return 'alert-' + (type || 'suggestion');
+    }
+    function avatarColor(name) {
+        const colors = ['#8b0000','#b91c1c','#991b1b','#dc2626','#7f1d1d','#ef4444','#f87171','#450a0a'];
+        let h = 0;
+        for (let i = 0; i < (name||'').length; i++) h = (h + name.charCodeAt(i)) % colors.length;
+        return colors[h];
+    }
+    function initials(name) {
+        return (name||'?').split(' ').map(w => w[0]).join('').substring(0,2).toUpperCase();
+    }
+
+    // ─── Dashboard Data Fetching ────────────────────────────────────
+    async function fetchDashboard() {
+        try {
+            const resp = await fetch('/api/analytics/dashboard');
+            const json = await resp.json();
+            if (!json.success) return;
+
+            const cls = json.class;
+            const today = cls.today;
+
+            // Stats
+            document.getElementById('statPresent').textContent = today.present;
+            document.getElementById('statAbsent').textContent = today.absent;
+            document.getElementById('statLate').textContent = today.late;
+            document.getElementById('statNotYet').textContent = today.not_yet;
+            document.getElementById('statRate').textContent = today.attendance_rate + '%';
+            document.getElementById('statRate').className = 'stat-big ' + rateColor(today.attendance_rate);
+
+            // Weekly chart
+            renderWeeklyChart(cls.weekly_trend);
+
+            // Attention needed
+            renderAttentionList(cls.attention_needed);
+
+            // Positive highlights
+            renderPositiveList(cls.positive_highlights);
+
+            // Feed (initial)
+            if (json.feed && json.feed.length > 0) {
+                renderFeedItems(json.feed, true);
+                lastFeedId = json.feed[0].id;
+            }
+
+        } catch (e) {
+            console.error('Dashboard fetch error:', e);
+        }
+    }
+
+    async function fetchAlerts() {
+        try {
+            const resp = await fetch('/api/analytics/alerts');
+            const json = await resp.json();
+            if (json.success) renderAlertsList(json.alerts);
+        } catch(e) { console.error('Alerts error:', e); }
+    }
+
+    async function pollFeed() {
+        try {
+            const resp = await fetch(`/api/analytics/feed?since_id=${lastFeedId}&limit=20`);
+            const json = await resp.json();
+            if (json.success && json.events.length > 0) {
+                renderFeedItems(json.events, false);
+                lastFeedId = json.events[0].id;
+                // Refresh dashboard on new events
+                fetchDashboard();
+                fetchAlerts();
+            }
+        } catch(e) { /* silent */ }
+    }
+
+    // ─── Renderers ──────────────────────────────────────────────────
+
+    function renderWeeklyChart(trend) {
+        const ctx = document.getElementById('weeklyChart').getContext('2d');
+        const labels = trend.map(d => d.day);
+        const data = trend.map(d => d.rate);
+
+        if (weeklyChart) {
+            weeklyChart.data.labels = labels;
+            weeklyChart.data.datasets[0].data = data;
+            weeklyChart.update();
+            return;
+        }
+
+        weeklyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Attendance %',
+                    data,
+                    borderColor: '#ff0000',
+                    backgroundColor: 'rgba(139,0,0,.2)',
+                    fill: true,
+                    tension: .4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#ff0000',
+                    pointBorderColor: '#8b0000',
+                    pointBorderWidth: 2,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 0, max: 100, ticks: { color: '#666', callback: v => v + '%' }, grid: { color: '#2a2a2a' } },
+                    x: { ticks: { color: '#666' }, grid: { color: '#2a2a2a' } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: ctx => ctx.parsed.y + '%' } }
+                }
+            }
+        });
+    }
+
+    function renderAttentionList(students) {
+        const el = document.getElementById('attentionList');
+        if (!students || students.length === 0) {
+            el.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:16px;font-size:.82rem;">No students flagged — all good! ✅</div>';
+            return;
+        }
+        el.innerHTML = students.map(s => {
+            const alerts = (s.alerts||[]).map(a => `<span class="alert-badge ${alertClass(a.type)}">${a.icon||''} ${a.message}</span>`).join(' ');
+            return `
+            <div class="student-row" onclick="openStudentModal('${s.student_id}')">
+                <div class="student-avatar" style="background:${avatarColor(s.student_name)}">${initials(s.student_name)}</div>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-weight:600;font-size:.85rem;">${s.student_name}</div>
+                    <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${alerts}</div>
+                </div>
+                <div class="${rateColor(s.monthly_rate)}" style="font-weight:700;font-size:.85rem;">${s.monthly_rate}%</div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderPositiveList(students) {
+        const el = document.getElementById('positiveList');
+        if (!students || students.length === 0) {
+            el.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:16px;font-size:.82rem;">No highlights yet</div>';
+            return;
+        }
+        el.innerHTML = students.map(s => `
+            <div class="student-row" onclick="openStudentModal('${s.student_id}')">
+                <div class="student-avatar" style="background:${avatarColor(s.student_name)}">${initials(s.student_name)}</div>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-weight:600;font-size:.85rem;">${s.student_name}</div>
+                    <div style="font-size:.75rem;color:var(--green);margin-top:2px;">🎯 ${s.highlight}</div>
+                </div>
+                <div class="c-green" style="font-weight:700;font-size:.85rem;">${s.monthly_rate}%</div>
+            </div>
+        `).join('');
+    }
+
+    function renderAlertsList(alerts) {
+        const el = document.getElementById('alertsList');
+        if (!alerts || alerts.length === 0) {
+            el.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:16px;font-size:.82rem;">No active alerts 🎉</div>';
+            return;
+        }
+        el.innerHTML = alerts.slice(0, 20).map(a => `
+            <div class="feed-item" style="cursor:pointer;" onclick="openStudentModal('${a.student_id}')">
+                <div class="feed-icon ${rateBg(a.type==='positive'?100:a.type==='critical'?30:60)}">${a.icon||'⚡'}</div>
+                <div class="feed-body">
+                    <span class="feed-name">${a.student_name}</span>
+                    <div class="feed-detail">${a.message}</div>
+                </div>
+                <span class="alert-badge ${alertClass(a.type)}" style="font-size:.7rem;">${a.type}</span>
+            </div>
+        `).join('');
+    }
+
+    function renderFeedItems(events, replace) {
+        const el = document.getElementById('feedList');
+        const html = events.map(e => {
+            const extra = e.extra || {};
+            const rate = extra.monthly_rate;
+            const alert = extra.alert;
+            const alertType = extra.alert_type || 'suggestion';
+            let detailParts = [];
+            if (rate !== undefined) detailParts.push(`Attendance: ${rate}%`);
+            if (extra.avg_late > 0) detailParts.push(`Late avg: ${extra.avg_late}min`);
+            if (extra.grade) detailParts.push(`Grade: ${extra.grade}%`);
+            if (extra.streak >= 5) detailParts.push(`🔥 ${extra.streak}-day streak`);
+            const detailLine = detailParts.join(' &bull; ');
+            const alertLine = alert ? `<div class="alert-badge ${alertClass(alertType)}" style="margin-top:4px;font-size:.72rem;">${alert}</div>` : '';
+            return `
+            <div class="feed-item" onclick="openStudentModal('${e.student_id}')">
+                <div class="feed-time">${e.time_display}</div>
+                <div class="feed-icon bg-green-subtle" style="color:var(--green);">✓</div>
+                <div class="feed-body">
+                    <span class="feed-name">${e.student_name}</span> checked in
+                    <div class="feed-detail">${detailLine}</div>
+                    ${alertLine}
+                </div>
+            </div>`;
+        }).join('');
+
+        if (replace) {
+            el.innerHTML = html;
+        } else {
+            el.insertAdjacentHTML('afterbegin', html);
+            // Trim old items
+            while (el.children.length > 100) el.removeChild(el.lastChild);
+        }
+    }
+
+    // ─── Student Detail Modal ───────────────────────────────────────
+    async function openStudentModal(studentId) {
+        const modal = document.getElementById('studentModal');
+        const body = document.getElementById('modalBody');
+        modal.classList.add('open');
+        body.innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-secondary);">Loading analytics...</div>';
+
+        try {
+            const resp = await fetch(`/api/analytics/student/${encodeURIComponent(studentId)}`);
+            const json = await resp.json();
+            if (!json.success) { body.innerHTML = `<p class="c-red">Error: ${json.error}</p>`; return; }
+            const a = json.analytics;
+            const att = a.attendance || {};
+            const academic = a.academic || {};
+            const alerts = a.alerts || [];
+            const recs = a.recommendations || [];
+            const interventions = a.interventions || [];
+
+            body.innerHTML = `
+                <h2 style="font-size:1.3rem;font-weight:700;margin:0 0 4px;">${a.name || studentId}</h2>
+                <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:20px;">ID: ${studentId} &bull; Last seen: ${a.last_seen ? new Date(a.last_seen).toLocaleString() : 'Never'}</div>
+
+                <!-- Attendance Stats -->
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:12px;margin-bottom:20px;">
+                    <div class="card" style="text-align:center;padding:14px;">
+                        <div class="stat-big ${rateColor(att.monthly_rate||0)}" style="font-size:1.5rem;">${att.monthly_rate||0}%</div>
+                        <div class="stat-label">Monthly Rate</div>
+                    </div>
+                    <div class="card" style="text-align:center;padding:14px;">
+                        <div style="font-size:1.5rem;font-weight:700;">${att.absences_this_month||0}</div>
+                        <div class="stat-label">Absences (Month)</div>
+                    </div>
+                    <div class="card" style="text-align:center;padding:14px;">
+                        <div style="font-size:1.5rem;font-weight:700;">${att.avg_late_minutes||0}<span style="font-size:.85rem;">min</span></div>
+                        <div class="stat-label">Avg. Lateness</div>
+                    </div>
+                    <div class="card" style="text-align:center;padding:14px;">
+                        <div style="font-size:1.5rem;font-weight:700;color:var(--green);">${att.current_streak||0}</div>
+                        <div class="stat-label">Current Streak</div>
+                    </div>
+                    <div class="card" style="text-align:center;padding:14px;">
+                        <div style="font-size:1.5rem;font-weight:700;">${att.total_days_present||0}</div>
+                        <div class="stat-label">Total Present</div>
+                    </div>
+                </div>
+
+                <!-- Attendance Progress Bar -->
+                <div style="margin-bottom:20px;">
+                    <div style="display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:4px;">
+                        <span>Attendance Progress</span>
+                        <span class="${rateColor(att.monthly_rate||0)}">${att.monthly_rate||0}%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width:${att.monthly_rate||0}%;background:${(att.monthly_rate||0)>=90?'var(--green)':(att.monthly_rate||0)>=75?'var(--yellow)':'var(--red)'};"></div>
+                    </div>
+                </div>
+
+                ${academic.overall_grade !== null && academic.overall_grade !== undefined ? `
+                <!-- Academic Info -->
+                <div class="card" style="margin-bottom:16px;padding:14px;">
+                    <div class="card-title">📚 Academic Profile</div>
+                    <div style="display:flex;gap:20px;flex-wrap:wrap;">
+                        <div><strong>Grade:</strong> ${academic.overall_grade}%</div>
+                        <div><strong>Trend:</strong> <span class="${academic.trend==='improving'?'c-green':academic.trend==='declining'?'c-red':'c-blue'}">${academic.trend||'stable'}</span></div>
+                        ${academic.strong_subjects && academic.strong_subjects.length ? `<div><strong>Strong:</strong> ${academic.strong_subjects.join(', ')}</div>` : ''}
+                        ${academic.weak_subjects && academic.weak_subjects.length ? `<div><strong>Needs help:</strong> <span class="c-yellow">${academic.weak_subjects.join(', ')}</span></div>` : ''}
+                    </div>
+                </div>` : ''}
+
+                <!-- Alerts -->
+                ${alerts.length ? `
+                <div style="margin-bottom:16px;">
+                    <div class="card-title">⚡ Active Alerts</div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        ${alerts.map(al => `<div class="alert-badge ${alertClass(al.type)}">${al.icon||''} ${al.message}</div>`).join('')}
+                    </div>
+                </div>` : ''}
+
+                <!-- Recommendations -->
+                ${recs.length ? `
+                <div style="margin-bottom:16px;">
+                    <div class="card-title">💡 Recommendations</div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        ${recs.map(r => `
+                            <div style="display:flex;gap:8px;align-items:flex-start;font-size:.82rem;">
+                                <span>${r.icon||'💡'}</span>
+                                <span>${r.action}</span>
+                                <span class="alert-badge alert-${r.urgency==='high'?'critical':r.urgency==='medium'?'warning':'positive'}" style="font-size:.7rem;margin-left:auto;">${r.urgency}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>` : ''}
+
+                <!-- Interventions -->
+                ${interventions.length ? `
+                <div style="margin-bottom:16px;">
+                    <div class="card-title">📋 Intervention History</div>
+                    ${interventions.slice(-5).reverse().map(i => `
+                        <div style="font-size:.82rem;padding:6px 0;border-bottom:1px solid var(--border);">
+                            <span style="color:var(--text-secondary);font-size:.72rem;">${i.date}</span> &mdash; ${i.description}
+                        </div>
+                    `).join('')}
+                </div>` : ''}
+
+                <!-- Teacher Notes -->
+                <div style="margin-bottom:16px;">
+                    <div class="card-title">📝 Teacher Notes</div>
+                    <textarea id="modalNotes" class="input-sm" rows="3" placeholder="Add notes about this student...">${a.teacher_notes||''}</textarea>
+                </div>
+
+                <!-- Quick Actions -->
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="btn-sm btn-accent" onclick="saveNotes('${studentId}')">Save Notes</button>
+                    <button class="btn-sm btn-ghost" onclick="addIntervention('${studentId}')">+ Record Intervention</button>
+                    <button class="btn-sm btn-ghost" onclick="editAcademics('${studentId}')">Edit Academics</button>
+                </div>
+            `;
+        } catch(e) {
+            body.innerHTML = `<p class="c-red">Failed to load: ${e.message}</p>`;
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('studentModal').classList.remove('open');
+    }
+    // Close on backdrop click
+    document.getElementById('studentModal').addEventListener('click', e => {
+        if (e.target === e.currentTarget) closeModal();
+    });
+
+    async function saveNotes(studentId) {
+        const notes = document.getElementById('modalNotes').value;
+        try {
+            await fetch(`/api/analytics/student/${encodeURIComponent(studentId)}`, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ teacher_notes: notes })
+            });
+            alert('Notes saved!');
+        } catch(e) { alert('Error saving notes'); }
+    }
+
+    async function addIntervention(studentId) {
+        const desc = prompt('Describe the intervention (e.g., "Called parent about absences"):');
+        if (!desc) return;
+        try {
+            await fetch(`/api/analytics/student/${encodeURIComponent(studentId)}`, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ intervention: desc })
+            });
+            openStudentModal(studentId); // refresh
+        } catch(e) { alert('Error recording intervention'); }
+    }
+
+    async function editAcademics(studentId) {
+        const gradeStr = prompt('Overall grade (0-100):');
+        if (gradeStr === null) return;
+        const grade = parseInt(gradeStr);
+        if (isNaN(grade)) { alert('Invalid grade'); return; }
+
+        const weakStr = prompt('Weak subjects (comma-separated, or leave empty):') || '';
+        const strongStr = prompt('Strong subjects (comma-separated, or leave empty):') || '';
+
+        const data = {
+            academic: {
+                overall_grade: grade,
+                weak_subjects: weakStr ? weakStr.split(',').map(s=>s.trim()).filter(Boolean) : [],
+                strong_subjects: strongStr ? strongStr.split(',').map(s=>s.trim()).filter(Boolean) : [],
+            }
+        };
+        try {
+            await fetch(`/api/analytics/student/${encodeURIComponent(studentId)}`, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify(data)
+            });
+            openStudentModal(studentId); // refresh
+        } catch(e) { alert('Error updating academics'); }
+    }
+
+    // ─── Polling & Init ─────────────────────────────────────────────
+    fetchDashboard();
+    fetchAlerts();
+
+    // Poll for new feed events every 2 seconds
+    setInterval(pollFeed, 2000);
+    // Full dashboard refresh every 15 seconds
+    setInterval(() => { fetchDashboard(); fetchAlerts(); }, 15000);
+    </script>
+</body>
+</html>

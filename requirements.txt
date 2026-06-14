@@ -1,0 +1,7 @@
+Flask==2.3.3
+Flask-CORS==4.0.0
+opencv-python==4.8.0.76
+deepface==0.0.79
+numpy==1.24.3
+# TensorFlow 2.13 keeps LocallyConnected2D needed by DeepFace.
+tensorflow==2.13.1

@@ -1,0 +1,29 @@
+# ── Local student data (keep on your device only) ─────────────────────
+attendance_system.db
+student_analytics.json
+logs/*
+!logs/.gitkeep
+*.csv
+
+# ── Python ───────────────────────────────────────────────────────────
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.env
+.env.*
+
+# ── DeepFace / ML model caches (downloaded at runtime) ───────────────
+.deepface/
+*.h5
+
+# ── IDE / OS ───────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
