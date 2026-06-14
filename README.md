@@ -41,19 +41,3 @@ Open http://127.0.0.1:5000 in your browser.
 
 - Embeddings are 512-dim ArcFace vectors (L2-normalized). Thresholds can be tuned in `app.py`.
 - Database file: `attendance_system.db` (students + attendance + sessions). No face images are stored.
-
-## Local data (not published to GitHub)
-
-These files are created on your machine when you use the app and are listed in `.gitignore`:
-
-| File | Contains |
-|------|----------|
-| `attendance_system.db` | Student IDs, names, face embeddings, attendance |
-| `student_analytics.json` | Analytics, teacher notes, alerts per student |
-| `logs/attendance_log.csv` | Attendance event log |
-
-Only the code is pushed to GitHub. Your real data stays local.
-
-After cloning the repo, run the app and register students again, or copy your local data files into the project folder (they will not be committed).
-
-Example empty analytics file: `student_analytics.example.json`.
